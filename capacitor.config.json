@@ -1,0 +1,8 @@
+{
+  "appId": "com.dfground.trainingtracker",
+  "appName": "テニス練習トラッカー",
+  "webDir": "www",
+  "android": {
+    "allowMixedContent": false
+  }
+}

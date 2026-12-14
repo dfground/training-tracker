@@ -1,0 +1,1158 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>テニス練習トラッカー</title>
+<meta name="claude:search" content="テニスの団体戦に向けた自重サーキットとHIITの練習記録アプリ。曜日ごとのメニュー、タイマー、週間達成、連続日数と累積日数の称号を記録する。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=IBM+Plex+Sans+JP:wght@400;500;700&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --paper: #EEF0E6;
+    --ink: #1E2A21;
+    --ink-soft: #5B6B5C;
+    --ball: #AFC02E;
+    --ball-deep: #8A9A24;
+    --court: #3E5C7A;
+    --court-deep: #2E4560;
+    --rust: #B24A2E;
+    --line: #CBCFC0;
+    --card: #F7F8F1;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font-family: 'IBM Plex Sans JP', sans-serif; -webkit-font-smoothing: antialiased; }
+  .wrap { max-width: 720px; margin: 0 auto; padding: 28px 20px 60px; }
+
+  /* Scoreboard */
+  .board { background: var(--ink); border-radius: 6px; padding: 22px 22px 18px; color: var(--paper); position: relative; overflow: hidden; }
+  .board::before { content: ""; position: absolute; right: -40px; top: -40px; width: 160px; height: 160px; border-radius: 50%; background: radial-gradient(circle at center, var(--ball) 0%, transparent 70%); opacity: 0.18; }
+  .board-top { display: flex; justify-content: space-between; align-items: baseline; font-family: 'Oswald', sans-serif; letter-spacing: 0.06em; }
+  .board-label { font-size: 12px; text-transform: uppercase; color: var(--ball); letter-spacing: 0.14em; }
+  .week-nav { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--paper); opacity: 0.85; }
+  .week-nav button { background: none; border: 1px solid #ffffff33; color: var(--paper); width: 26px; height: 26px; border-radius: 4px; cursor: pointer; font-size: 14px; line-height: 1; font-family: 'Oswald', sans-serif; }
+  .week-nav button:hover { background: #ffffff1a; }
+  .week-range { font-family: 'IBM Plex Mono', monospace; font-size: 12px; }
+  .score-row { display: flex; align-items: flex-end; gap: 18px; margin-top: 14px; }
+  .score-digits { font-family: 'Oswald', sans-serif; font-size: 64px; font-weight: 700; line-height: 0.9; letter-spacing: -0.01em; }
+  .score-digits span.slash { color: var(--ink-soft); font-weight: 500; padding: 0 4px; }
+  .score-digits span.target { color: #ffffff66; }
+  .score-sub { font-size: 12px; color: #ffffffaa; padding-bottom: 8px; line-height: 1.5; }
+  .streak-pill { margin-left: auto; align-self: center; font-family: 'IBM Plex Mono', monospace; font-size: 11px; background: var(--ball); color: var(--ink); padding: 5px 10px; border-radius: 999px; font-weight: 600; white-space: nowrap; }
+
+  /* Titles */
+  .titles { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin-top: 14px; }
+  .title-card { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 12px 14px; }
+  .tc-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  .tc-label { font-size: 12px; font-weight: 700; letter-spacing: 0.08em; color: var(--ink-soft); }
+  .tc-sub { font-family: 'IBM Plex Mono', monospace; font-size: 10px; color: var(--ink-soft); }
+  .tc-value { font-family: 'Oswald', sans-serif; font-size: 36px; font-weight: 700; line-height: 1.1; margin-top: 2px; }
+  .tc-unit { font-family: 'IBM Plex Sans JP', sans-serif; font-size: 13px; font-weight: 500; color: var(--ink-soft); margin-left: 3px; }
+  .tc-title { font-size: 15px; font-weight: 700; margin-top: 4px; }
+  .tc-title.none { color: var(--ink-soft); font-weight: 500; }
+  .tc-bar { height: 6px; border-radius: 3px; background: var(--line); margin-top: 10px; overflow: hidden; }
+  .tc-fill { height: 100%; width: 0; background: var(--ball-deep); border-radius: 3px; transition: width 0.3s ease; }
+  .tc-next { font-size: 11px; color: var(--ink-soft); margin-top: 6px; line-height: 1.5; }
+  .tc-alive { font-size: 11px; color: var(--ink-soft); margin-top: 2px; line-height: 1.5; }
+  .tc-alive.urgent { color: var(--rust); font-weight: 700; }
+  .title-list { margin-top: 10px; }
+  .title-list summary { cursor: pointer; font-size: 12px; color: var(--ink-soft); padding: 4px 2px; }
+  .tl-note { font-size: 11px; color: var(--ink-soft); line-height: 1.6; margin: 6px 2px 4px; }
+  .tl-group { font-size: 12px; font-weight: 700; margin: 12px 2px 6px; }
+  .tl-row { display: grid; grid-template-columns: 1fr auto auto; gap: 10px; align-items: center; padding: 7px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); font-size: 12px; color: var(--ink-soft); }
+  .tl-row + .tl-row { margin-top: 4px; }
+  .tl-row.earned { background: #AFC02E2e; border-color: var(--ball-deep); color: var(--ink); }
+  .tl-name { font-weight: 700; }
+  .tl-cond { font-family: 'IBM Plex Mono', monospace; font-size: 10px; }
+  .tl-state { font-size: 11px; min-width: 52px; text-align: right; }
+  .toast { position: fixed; top: 14px; left: 50%; transform: translate(-50%, -140%); z-index: 1100; background: var(--ink); color: var(--paper); border: 2px solid var(--ball); border-radius: 8px; padding: 10px 18px; text-align: center; max-width: calc(100vw - 32px); opacity: 0; transition: transform 0.35s ease, opacity 0.35s ease; pointer-events: none; }
+  .toast.show { transform: translate(-50%, 0); opacity: 1; }
+  .toast-head { font-size: 11px; color: var(--ball); letter-spacing: 0.08em; }
+  .toast-line { font-size: 15px; font-weight: 700; margin-top: 3px; }
+  @media (prefers-reduced-motion: reduce) { .toast, .tc-fill { transition: none; } }
+  @media (max-width: 480px) {
+    .tl-row { grid-template-columns: 1fr auto; }
+    .tl-cond { grid-column: 1 / -1; grid-row: 2; }
+  }
+
+  /* Settings */
+  .settings-toggle { display: flex; justify-content: flex-end; margin-top: 10px; }
+  .settings-toggle button { background: none; border: none; color: var(--ink-soft); font-size: 11px; font-family: 'IBM Plex Mono', monospace; cursor: pointer; text-decoration: underline; padding: 4px; }
+  .schedule-editor { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 14px; margin-top: 8px; display: none; }
+  .schedule-editor.open { display: block; }
+  .schedule-editor h3 { font-family: 'Oswald', sans-serif; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-soft); margin: 0 0 4px; }
+  .schedule-hint { font-size: 11px; color: var(--ink-soft); margin: 0 0 10px; }
+  .schedule-pills { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+  .schedule-pill { border: 1.5px solid var(--line); background: #fff; border-radius: 6px; padding: 8px 2px; text-align: center; cursor: pointer; font-family: 'Oswald', sans-serif; font-size: 11px; }
+  .schedule-pill .d { display: block; font-size: 12px; color: var(--ink-soft); margin-bottom: 3px; }
+  .schedule-pill.circuit { background: var(--ball-deep); border-color: var(--ball-deep); color: #fff; }
+  .schedule-pill.circuit .d { color: #ffffffcc; }
+  .schedule-pill.hiit { background: var(--court); border-color: var(--court); color: #fff; }
+  .schedule-pill.hiit .d { color: #ffffffcc; }
+  .schedule-pill.rest { background: #fff; color: var(--ink-soft); }
+
+  /* Legend */
+  .legend { display: flex; gap: 18px; margin: 18px 2px 10px; font-size: 12px; color: var(--ink-soft); }
+  .legend-item { display: flex; align-items: center; gap: 6px; }
+  .dot { width: 9px; height: 9px; border-radius: 2px; display: inline-block; }
+  .dot.circuit { background: var(--ball-deep); }
+  .dot.hiit { background: var(--court); }
+
+  /* Day list */
+  .daylist { display: flex; flex-direction: column; gap: 8px; }
+  .daycard { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 12px 14px; display: flex; align-items: center; gap: 12px; }
+  .daycard.rest { opacity: 0.6; }
+  .daycard.today { border-color: var(--rust); }
+  .day-id { width: 46px; flex-shrink: 0; }
+  .day-name { font-family: 'Oswald', sans-serif; font-size: 15px; font-weight: 600; }
+  .day-date { display: block; font-family: 'IBM Plex Mono', monospace; font-size: 10px; color: var(--ink-soft); }
+  .day-badge { font-size: 10px; font-family: 'IBM Plex Mono', monospace; padding: 3px 7px; border-radius: 999px; color: #fff; white-space: nowrap; }
+  .day-badge.circuit { background: var(--ball-deep); }
+  .day-badge.hiit { background: var(--court); }
+  .day-badge.rest { background: var(--line); color: var(--ink-soft); }
+  .day-actions { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+  .toggle { width: 34px; height: 34px; border-radius: 8px; border: 1.5px solid var(--line); background: #fff; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: transform 0.08s ease, background 0.15s ease, border-color 0.15s ease; flex-shrink: 0; }
+  .toggle:active { transform: scale(0.92); }
+  .toggle svg { width: 16px; height: 16px; opacity: 0; transition: opacity 0.15s ease; }
+  .toggle.circuit.done { background: var(--ball-deep); border-color: var(--ball-deep); }
+  .toggle.hiit.done { background: var(--court); border-color: var(--court); }
+  .toggle.done svg { opacity: 1; }
+  .toggle svg path { stroke: #fff; }
+  .start-btn { border: none; border-radius: 8px; padding: 9px 14px; font-family: 'Oswald', sans-serif; font-size: 12px; font-weight: 600; letter-spacing: 0.03em; cursor: pointer; color: #fff; display: flex; align-items: center; gap: 5px; white-space: nowrap; }
+  .start-btn.circuit { background: var(--ball-deep); }
+  .start-btn.hiit { background: var(--court); }
+  .start-btn:disabled { background: var(--line); color: var(--ink-soft); cursor: not-allowed; }
+  .rest-label { font-size: 12px; color: var(--ink-soft); }
+
+  /* Notes */
+  .notes { margin-top: 16px; }
+  .notes label { font-size: 11px; color: var(--ink-soft); display: block; margin-bottom: 6px; letter-spacing: 0.03em; }
+  .notes textarea { width: 100%; min-height: 56px; resize: vertical; border: 1px solid var(--line); border-radius: 6px; background: var(--card); padding: 10px 12px; font-family: 'IBM Plex Sans JP', sans-serif; font-size: 13px; color: var(--ink); }
+  .notes textarea:focus { outline: 2px solid var(--ball); outline-offset: -1px; }
+
+  /* History */
+  .history { margin-top: 22px; }
+  .history h3 { font-family: 'Oswald', sans-serif; font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-soft); margin: 0 0 10px; }
+  .history-bars { display: flex; gap: 8px; align-items: flex-end; height: 64px; padding: 0 2px; }
+  .hbar-wrap { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; height: 100%; justify-content: flex-end; }
+  .hbar { width: 100%; max-width: 26px; background: var(--line); border-radius: 3px 3px 0 0; min-height: 3px; transition: height 0.2s ease; }
+  .hbar.met { background: var(--ball-deep); }
+  .hbar-label { font-family: 'IBM Plex Mono', monospace; font-size: 9px; color: var(--ink-soft); }
+
+  .status { text-align: center; font-size: 11px; color: var(--ink-soft); margin-top: 14px; font-family: 'IBM Plex Mono', monospace; }
+  .backup-row { display: flex; gap: 10px; justify-content: center; margin-top: 20px; flex-wrap: wrap; }
+  .backup-row button, .import-label {
+    border: 1px solid var(--line); background: var(--card); color: var(--ink-soft);
+    border-radius: 6px; padding: 8px 14px; font-size: 11px;
+    font-family: 'IBM Plex Mono', monospace; cursor: pointer;
+  }
+  .backup-row button:hover, .import-label:hover { border-color: var(--ink-soft); }
+  .import-label input { display: none; }
+
+  /* Timer overlay */
+  .overlay { position: fixed; inset: 0; background: var(--ink); color: var(--paper); z-index: 999; display: none; flex-direction: column; align-items: center; justify-content: center; padding: 24px; text-align: center; }
+  .overlay.open { display: flex; }
+  .ov-close { position: absolute; top: 18px; right: 18px; background: none; border: 1px solid #ffffff44; color: var(--paper); width: 34px; height: 34px; border-radius: 50%; font-size: 16px; cursor: pointer; }
+  .ov-menu-name { font-family: 'Oswald', sans-serif; font-size: 13px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ball); }
+  .ov-set { font-family: 'IBM Plex Mono', monospace; font-size: 12px; color: #ffffffaa; margin-top: 4px; }
+  .ov-phase { font-family: 'Oswald', sans-serif; font-size: 26px; font-weight: 600; margin-top: 18px; }
+  .ov-phase.work { color: var(--ball); }
+  .ov-phase.rest { color: var(--court); }
+  .ov-timer { font-family: 'Oswald', sans-serif; font-size: 120px; font-weight: 700; line-height: 1; margin-top: 6px; }
+  .ov-target { font-size: 15px; color: #ffffffcc; margin-top: 6px; }
+  .ov-controls { display: flex; gap: 12px; margin-top: 28px; }
+  .ov-controls button { border: 1px solid #ffffff44; background: none; color: var(--paper); padding: 10px 20px; border-radius: 999px; font-family: 'Oswald', sans-serif; font-size: 13px; cursor: pointer; }
+  .ov-controls button.primary { background: var(--ball); color: var(--ink); border-color: var(--ball); font-weight: 600; }
+  .ov-done-msg { font-family: 'Oswald', sans-serif; font-size: 22px; margin-top: 12px; }
+
+  @media (max-width: 480px) {
+    .score-digits { font-size: 48px; }
+    .daycard { flex-wrap: wrap; }
+    .day-actions { width: 100%; margin-left: 0; justify-content: flex-end; margin-top: 4px; }
+    .ov-timer { font-size: 88px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="board">
+    <div class="board-top">
+      <div class="board-label">Weekly Score</div>
+      <div class="week-nav">
+        <button id="prevWeek" aria-label="前の週">‹</button>
+        <span class="week-range" id="weekRange">–</span>
+        <button id="nextWeek" aria-label="次の週">›</button>
+      </div>
+    </div>
+    <div class="score-row">
+      <div class="score-digits"><span id="doneCount">0</span><span class="slash">/</span><span class="target" id="targetCount">5</span></div>
+      <div class="score-sub">その週にこなしたトレーニング回数</div>
+      <div class="streak-pill" id="streakPill">継続 0 週</div>
+    </div>
+  </div>
+
+  <div class="titles">
+    <div class="title-card">
+      <div class="tc-head"><span class="tc-label">連続日数</span><span class="tc-sub" id="tsBest">最高 0日</span></div>
+      <div class="tc-value"><span id="tsNow">0</span><span class="tc-unit">日</span></div>
+      <div class="tc-title none" id="tsTitle">称号なし</div>
+      <div class="tc-bar" id="tsBar" role="progressbar" aria-label="次の連続日数の称号までの進捗" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="tc-fill" id="tsFill"></div></div>
+      <div class="tc-next" id="tsNext"></div>
+      <div class="tc-alive" id="tsAlive"></div>
+    </div>
+    <div class="title-card">
+      <div class="tc-head"><span class="tc-label">累積日数</span><span class="tc-sub">練習した日の合計</span></div>
+      <div class="tc-value"><span id="ttNow">0</span><span class="tc-unit">日</span></div>
+      <div class="tc-title none" id="ttTitle">称号なし</div>
+      <div class="tc-bar" id="ttBar" role="progressbar" aria-label="次の累積日数の称号までの進捗" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="tc-fill" id="ttFill"></div></div>
+      <div class="tc-next" id="ttNext"></div>
+    </div>
+  </div>
+  <details class="title-list">
+    <summary>称号の一覧と判定ルール</summary>
+    <div class="tl-note" id="tlNote"></div>
+    <div id="titleListBody"></div>
+  </details>
+
+  <div class="settings-toggle"><button id="settingsBtn">曜日ごとのメニューを設定 ▾</button></div>
+  <div class="schedule-editor" id="scheduleEditor">
+    <h3>曜日別メニュー設定</h3>
+    <p class="schedule-hint">タップで 休養 → サーキット → HIIT → 休養 と切り替わります</p>
+    <div class="schedule-pills" id="schedulePills"></div>
+  </div>
+
+  <div class="legend">
+    <div class="legend-item"><span class="dot circuit"></span>自重サーキット</div>
+    <div class="legend-item"><span class="dot hiit"></span>HIIT</div>
+  </div>
+
+  <div class="daylist" id="dayList"></div>
+
+  <div class="notes">
+    <label for="noteBox">この週のメモ(体調・強度など)</label>
+    <textarea id="noteBox" placeholder="例: 火曜は疲労が強く強度を落とした"></textarea>
+  </div>
+
+  <div class="history">
+    <h3>直近の週別達成状況</h3>
+    <div class="history-bars" id="historyBars"></div>
+  </div>
+
+  <div class="backup-row">
+    <button id="exportBtn">記録をファイルに書き出す</button>
+    <label class="import-label">記録を読み込む<input type="file" id="importInput" accept="application/json"></label>
+  </div>
+
+  <div id="ioPanel" style="margin-top:10px"><div style="font-size:12px;margin-bottom:4px">記録の引き継ぎ: 旧画面のJSONをここに貼り付けて「この内容を読み込む」を押す</div>
+    <textarea id="ioText" rows="7" style="width:100%;box-sizing:border-box;font:12px/1.4 monospace" placeholder="ここに書き出した記録(JSON)が表示されます。貼り付けて読み込むこともできます"></textarea>
+    <div style="display:flex;gap:8px;margin-top:6px;flex-wrap:wrap">
+      <button id="ioCopy">コピー</button>
+      <button id="ioApply">この内容を読み込む</button>
+      <button id="ioClose">クリア</button>
+    </div>
+  </div>
+
+  <div class="status" id="statusLine">読み込み中…</div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<div class="overlay" id="overlay">
+  <button class="ov-close" id="ovClose" aria-label="閉じる">✕</button>
+  <div class="ov-menu-name" id="ovMenuName">サーキット</div>
+  <div class="ov-set" id="ovSet">セット 1/3</div>
+  <div class="ov-phase" id="ovPhase">スクワット</div>
+  <div class="ov-timer" id="ovTimer">30</div>
+  <div class="ov-target" id="ovTarget">20回</div>
+  <div class="ov-controls">
+    <button id="ovResetBtn">リセット</button>
+    <button id="ovPauseBtn">一時停止</button>
+    <button id="ovSkipBtn">スキップ</button>
+    <button class="primary" id="ovStartBtn">開始</button>
+  </div>
+</div>
+
+<script>
+(function () {
+  const DAYS = ['月','火','水','木','金','土','日'];
+  const DAY_KEYS = ['mon','tue','wed','thu','fri','sat','sun'];
+  const CHECK_SVG = '<svg viewBox="0 0 24 24" fill="none"><path d="M4 12.5L9.5 18L20 6" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const TARGET = { circuit: 2, hiit: 1 };
+  const TARGET_TOTAL = TARGET.circuit + TARGET.hiit;
+  // Maintenance pace (after the tournament): circuit Wed + Sun, HIIT Fri, other days rest
+  // (commute days). Bump SCHEDULE_VERSION whenever this default is changed on purpose;
+  // saved data with an older version gets the new schedule once, check records are untouched.
+  const SCHEDULE_VERSION = 2;
+  const DEFAULT_SCHEDULE = { mon: 'rest', tue: 'rest', wed: 'circuit', thu: 'rest', fri: 'hiit', sat: 'rest', sun: 'circuit' };
+
+  // ---- Workout menu definitions ----
+  // Circuit: sequence of exercises, repeated for CIRCUIT_SETS sets, with short rest between exercises and a longer rest between sets.
+  // Duration per exercise = reps x ~2.5 sec/rep (controlled but brisk pace: about
+  // 1 sec lowering + 1 sec lifting + a small transition margin). This sits between
+  // an explosive/fast rep (~1-2 sec) and slow tempo-training reps (5-9 sec), which
+  // fits conditioning work rather than max-hypertrophy tempo training.
+  const CIRCUIT_EXERCISES = [
+    { name: 'スクワット', target: '20回', seconds: 50 },
+    { name: 'プッシュアップ', target: '10回', seconds: 25 },
+    { name: 'プランク', target: '30秒キープ', seconds: 30 },
+    { name: 'サイドランジ', target: '左右各10回', seconds: 50 }
+  ];
+  const CIRCUIT_SETS = 2;
+  const CIRCUIT_EX_REST = 5;
+  const CIRCUIT_SET_REST = 5;
+
+  const HIIT_WORK = 20;
+  const HIIT_REST = 10;
+  const HIIT_SETS = 8;
+
+  let currentMonday = getMonday(new Date());
+  let currentData = defaultWeekData();
+  let schedule = { ...DEFAULT_SCHEDULE };
+
+  // ---------- Persistence (rewritten) ----------
+  // Single-document model: the whole app state (schedule + every week's record)
+  // lives under ONE key. One write per change instead of N, one read at startup
+  // instead of 8, and no cross-key consistency to worry about.
+  let store = { schedule: { ...DEFAULT_SCHEDULE }, scheduleVersion: SCHEDULE_VERSION, weeks: {} };
+  let storageMode = 'none'; // 'db' | 'host' | 'local' | 'none'
+  let dbNs = null;
+  function dbDoc(key) { return dbNs.doc('kv/' + key.replace(/[^A-Za-z0-9_-]/g, '_')); }
+
+  function getMonday(d) {
+    const date = new Date(d);
+    const day = date.getDay();
+    const diff = (day === 0 ? -6 : 1) - day;
+    date.setDate(date.getDate() + diff);
+    date.setHours(0,0,0,0);
+    return date;
+  }
+  function fmtDate(d) { return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); }
+  function fmtShort(d) { return (d.getMonth()+1) + '/' + d.getDate(); }
+  function weekKey(monday) { return fmtDate(monday); }
+  function addDays(d, n) { const nd = new Date(d); nd.setDate(nd.getDate() + n); return nd; }
+  function isSameDay(a, b) { return fmtDate(a) === fmtDate(b); }
+  function defaultWeekData() { return { circuit: [false,false,false,false,false,false,false], hiit: [false,false,false,false,false,false,false], note: '' }; }
+
+  function wait(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+  // Storage layout:
+  //   PRIMARY_KEY : the live data (schedule + all weeks)
+  //   BACKUP_KEY  : a copy written after each successful save, but only while the
+  //                 data holds at least one check, so an empty state can never
+  //                 overwrite it
+  //   PROBE_KEY   : throwaway key used only to test whether writes work; the
+  //                 data keys are never written during startup detection
+  //   LEGACY_KEYS : key names used by earlier versions of this page (read-only,
+  //                 used to recover records if they are the only copy left)
+  const PRIMARY_KEY = 'training:log';
+  const BACKUP_KEY = 'training:backup';
+  const PROBE_KEY = 'training:probe';
+  const LEGACY_KEYS = ['trainingLog:main', 'training_log:main', 'tennis-training'];
+
+  function localStorageAvailable() {
+    try {
+      const probe = '__probe__';
+      window.localStorage.setItem(probe, '1');
+      window.localStorage.removeItem(probe);
+      return true;
+    } catch (e) { return false; }
+  }
+
+  let setVariant = null;
+  async function hostSetKey(key, value) {
+    const variants = setVariant ? [setVariant] : ['explicit', 'implicit'];
+    let lastErr = null;
+    for (const v of variants) {
+      try {
+        if (v === 'explicit') await window.storage.set(key, value, false);
+        else await window.storage.set(key, value);
+        setVariant = v;
+        return;
+      } catch (err) { lastErr = err; }
+    }
+    throw lastErr;
+  }
+  async function hostGetKey(key) {
+    try {
+      const r = await window.storage.get(key, false);
+      return r && r.value ? r.value : null;
+    } catch (e) {
+      try {
+        const r2 = await window.storage.get(key);
+        return r2 && r2.value ? r2.value : null;
+      } catch (e2) { return null; }
+    }
+  }
+
+  async function kvSet(key, value) {
+    if (storageMode === 'db') { await dbDoc(key).set({ v: value }); return; }
+    if (storageMode === 'local') { window.localStorage.setItem(key, value); return; }
+    if (storageMode === 'host') { await hostSetKey(key, value); return; }
+    throw new Error('no storage backend');
+  }
+  async function kvGet(key) {
+    if (storageMode === 'db') {
+      try {
+        const snap = await dbDoc(key).get();
+        if (snap.exists && snap.data() && snap.data().v) return snap.data().v;
+      } catch (e) { /* fall through to local copy */ }
+      try { return window.localStorage.getItem(key); } catch (e) { return null; }
+    }
+    if (storageMode === 'local') {
+      try { return window.localStorage.getItem(key); } catch (e) { return null; }
+    }
+    if (storageMode === 'host') return await hostGetKey(key);
+    return null;
+  }
+
+  // Decide which backend works using a throwaway key. Never touches data keys.
+  async function detectStorage() {
+    try {
+      if (window.claude && typeof window.claude.use === 'function') {
+        const ns = await Promise.race([window.claude.use('db'), wait(4000).then(() => null)]);
+        if (ns) { dbNs = ns; storageMode = 'db'; return; }
+      }
+    } catch (e) { /* use other backends */ }
+    if (window.storage && typeof window.storage.set === 'function') {
+      try {
+        await hostSetKey(PROBE_KEY, '1');
+        storageMode = 'host';
+        return;
+      } catch (e) { setVariant = null; }
+    }
+    if (localStorageAvailable()) { storageMode = 'local'; return; }
+    storageMode = 'none';
+  }
+
+  function countChecks(st) {
+    let n = 0;
+    const weeks = st && st.weeks && typeof st.weeks === 'object' ? st.weeks : {};
+    Object.keys(weeks).forEach(k => {
+      const w = weeks[k] || {};
+      n += (Array.isArray(w.circuit) ? w.circuit.filter(Boolean).length : 0);
+      n += (Array.isArray(w.hiit) ? w.hiit.filter(Boolean).length : 0);
+    });
+    return n;
+  }
+  function normalizeStore(parsed) {
+    return {
+      schedule: parsed && parsed.schedule && typeof parsed.schedule === 'object' ? parsed.schedule : { ...DEFAULT_SCHEDULE },
+      scheduleVersion: parsed && typeof parsed.scheduleVersion === 'number' ? parsed.scheduleVersion : 1,
+      weeks: parsed && parsed.weeks && typeof parsed.weeks === 'object' ? parsed.weeks : {}
+    };
+  }
+  // Returns true when the saved schedule was replaced by the current default.
+  function migrateSchedule(st) {
+    if ((st.scheduleVersion || 1) >= SCHEDULE_VERSION) return false;
+    st.schedule = { ...DEFAULT_SCHEDULE };
+    st.scheduleVersion = SCHEDULE_VERSION;
+    return true;
+  }
+
+  let saveInFlight = false;
+  let savePending = false;
+  let loadedOk = false;       // persist() refuses to write until startup load finished
+  let recoveredFrom = null;   // set when records were found under a non-primary key
+  let scheduleMigrated = false; // set when an older saved schedule was replaced at startup
+
+  async function persist() {
+    if (!loadedOk) return;
+    savePending = true;
+    if (saveInFlight) return;
+    saveInFlight = true;
+    while (savePending) {
+      savePending = false;
+      if (storageMode === 'none') { setStatus(sessionOnlyMsg()); continue; }
+      const payload = JSON.stringify(store);
+      let ok = false;
+      for (let i = 0; i < 2 && !ok; i++) {
+        try { await kvSet(PRIMARY_KEY, payload); ok = true; }
+        catch (err) { if (i < 1) await wait(300); }
+      }
+      if (ok) {
+        // Backup copy only when there is something worth protecting.
+        if (countChecks(store) > 0) { try { await kvSet(BACKUP_KEY, payload); } catch (e) { /* non-fatal */ } }
+        setStatus('保存済み', true);
+      } else { storageMode = 'none'; setStatus(sessionOnlyMsg()); }
+    }
+    saveInFlight = false;
+  }
+
+  function sessionOnlyMsg() {
+    return 'この画面を開いている間のみ記録を保持します(保存機能が利用できません)';
+  }
+
+  // Load: prefer the primary key; if it is missing or holds no checks, fall back
+  // to the backup, then to keys used by earlier versions of this page.
+  async function loadStore() {
+    const order = [PRIMARY_KEY, BACKUP_KEY].concat(LEGACY_KEYS);
+    let firstParsed = null;
+    let chosen = null;
+    let chosenKey = null;
+    for (const key of order) {
+      let raw = await kvGet(key);
+      if (raw == null && (key === PRIMARY_KEY || key === BACKUP_KEY)) {
+        await wait(250);            // a read can fail transiently; look once more
+        raw = await kvGet(key);
+      }
+      if (!raw) continue;
+      let parsed = null;
+      try { parsed = normalizeStore(JSON.parse(raw)); } catch (e) { continue; }
+      if (!firstParsed) firstParsed = parsed;
+      if (countChecks(parsed) > 0) { chosen = parsed; chosenKey = key; break; }
+    }
+    store = chosen || firstParsed || { schedule: { ...DEFAULT_SCHEDULE }, scheduleVersion: SCHEDULE_VERSION, weeks: {} };
+    scheduleMigrated = migrateSchedule(store);
+    schedule = store.schedule;
+    if (chosenKey && chosenKey !== PRIMARY_KEY) recoveredFrom = chosenKey;
+    loadedOk = true;
+  }
+
+  function getWeek(monday) {
+    const k = weekKey(monday);
+    const w = store.weeks[k];
+    if (!w) return defaultWeekData();
+    return {
+      circuit: Array.isArray(w.circuit) && w.circuit.length === 7 ? w.circuit.slice() : [false,false,false,false,false,false,false],
+      hiit: Array.isArray(w.hiit) && w.hiit.length === 7 ? w.hiit.slice() : [false,false,false,false,false,false,false],
+      note: typeof w.note === 'string' ? w.note : ''
+    };
+  }
+  function putCurrentWeek() {
+    store.weeks[weekKey(currentMonday)] = {
+      circuit: currentData.circuit.slice(),
+      hiit: currentData.hiit.slice(),
+      note: currentData.note
+    };
+  }
+
+  // ---------- Titles (streak days / cumulative days) ----------
+  // A "practice day" is a calendar day with at least one check (circuit or HIIT).
+  //   cumulative days = number of practice days
+  //   streak          = practice days in a row, where a gap of up to MAX_GAP_DAYS
+  //                     days between two practice days does not break the chain
+  //                     (rest days between sessions are part of the plan)
+  // Everything is derived from the saved records on each render, so no extra state
+  // is stored and the result does not depend on which weekly schedule was active.
+  // Streak titles are judged by the best streak, so an earned title is kept even
+  // after the streak breaks. "span" is a rough guide for a 3-sessions-per-week pace.
+  const MAX_GAP_DAYS = 3;
+  const STREAK_TITLES = [
+    { at: 3,   name: 'ウォームアップ完了', span: '約1週間' },
+    { at: 6,   name: 'ラリー継続中', span: '約2週間' },
+    { at: 12,  name: '粘りのベースライナー', span: '約1か月' },
+    { at: 24,  name: '鉄壁のディフェンダー', span: '約2か月' },
+    { at: 36,  name: 'ノーミスの鉄人', span: '約3か月' },
+    { at: 72,  name: '不屈のプレイヤー', span: '約半年' },
+    { at: 150, name: 'コートの主', span: '約1年' }
+  ];
+  const TOTAL_TITLES = [
+    { at: 1,   name: '初ボール', span: '' },
+    { at: 5,   name: 'ルーキー', span: '約2週間' },
+    { at: 10,  name: 'レギュラー候補', span: '約1か月' },
+    { at: 25,  name: 'チームの主力', span: '約2か月' },
+    { at: 50,  name: 'ベテランプレイヤー', span: '約4か月' },
+    { at: 100, name: 'クラブチャンピオン', span: '約8か月' },
+    { at: 200, name: 'レジェンド', span: '約1年3か月' },
+    { at: 300, name: '殿堂入り', span: '約2年' }
+  ];
+
+  // Whole-day numbers via UTC, so daylight saving or time zones never shift a date.
+  function dayNumOf(y, m, d) { return Math.round(Date.UTC(y, m, d) / 86400000); }
+
+  function collectPracticeDays() {
+    const set = new Set();
+    Object.keys(store.weeks).forEach(k => {
+      const p = k.split('-');
+      if (p.length !== 3) return;
+      const base = dayNumOf(+p[0], +p[1] - 1, +p[2]);
+      if (isNaN(base)) return;
+      const w = store.weeks[k] || {};
+      for (let i = 0; i < 7; i++) {
+        if ((Array.isArray(w.circuit) && w.circuit[i]) || (Array.isArray(w.hiit) && w.hiit[i])) set.add(base + i);
+      }
+    });
+    return Array.from(set).sort((a, b) => a - b);
+  }
+
+  function computeStats() {
+    const days = collectPracticeDays();
+    const now = new Date();
+    const todayNum = dayNumOf(now.getFullYear(), now.getMonth(), now.getDate());
+    let best = 0, run = 0;
+    for (let k = 0; k < days.length; k++) {
+      run = (k > 0 && days[k] - days[k - 1] <= MAX_GAP_DAYS) ? run + 1 : 1;
+      if (run > best) best = run;
+    }
+    // After the loop, run is the chain that ends at the latest practice day.
+    const last = days.length ? days[days.length - 1] : null;
+    const alive = last !== null && (todayNum - last) <= MAX_GAP_DAYS;
+    return { total: days.length, best, current: alive ? run : 0, last, todayNum };
+  }
+
+  function reachedCount(list, value) { return list.filter(t => value >= t.at).length; }
+
+  function titleLevels() {
+    const s = computeStats();
+    return { streak: reachedCount(STREAK_TITLES, s.best), total: reachedCount(TOTAL_TITLES, s.total) };
+  }
+
+  function aliveMessage(s) {
+    if (s.total === 0) return { text: '最初の1日を記録しましょう', urgent: false };
+    if (s.current === 0) return { text: '連続は途切れました。今日からまた積み上げましょう', urgent: false };
+    const left = s.last + MAX_GAP_DAYS - s.todayNum;
+    if (left <= 0) return { text: '今日練習すれば連続が続きます', urgent: true };
+    return { text: 'あと' + left + '日以内に練習すれば連続が続きます', urgent: false };
+  }
+
+  function fillTitleCard(prefix, list, earnedValue, progressValue) {
+    const n = reachedCount(list, earnedValue);
+    const nameEl = document.getElementById(prefix + 'Title');
+    nameEl.textContent = n > 0 ? list[n - 1].name : '称号なし';
+    nameEl.classList.toggle('none', n === 0);
+    const next = list[n];
+    const fill = document.getElementById(prefix + 'Fill');
+    const nextEl = document.getElementById(prefix + 'Next');
+    let pct = 100;
+    if (next) {
+      pct = Math.max(0, Math.min(100, Math.round(progressValue / next.at * 100)));
+      nextEl.textContent = '次の称号「' + next.name + '」まで あと ' + Math.max(0, next.at - progressValue) + '日';
+    } else {
+      nextEl.textContent = '全ての称号を獲得しました';
+    }
+    fill.style.width = pct + '%';
+    document.getElementById(prefix + 'Bar').setAttribute('aria-valuenow', String(pct));
+  }
+
+  function renderTitleList(s) {
+    document.getElementById('tlNote').textContent =
+      '連続日数: 練習日の間隔が' + MAX_GAP_DAYS + '日以内なら連続とみなします(休養は' + (MAX_GAP_DAYS - 1) + '日まで)。' +
+      '称号は最高記録で決まり、一度獲得すると連続が途切れても残ります。' +
+      '累積日数: 練習した日の合計です(同じ日にサーキットとHIITを両方行っても1日)。' +
+      '( )内は週3回ペースの目安です。';
+    const body = document.getElementById('titleListBody');
+    body.innerHTML = '';
+    [
+      { head: '連続日数の称号', list: STREAK_TITLES, value: s.best, word: '連続' },
+      { head: '累積日数の称号', list: TOTAL_TITLES, value: s.total, word: '累積' }
+    ].forEach(g => {
+      const h = document.createElement('div');
+      h.className = 'tl-group';
+      h.textContent = g.head;
+      body.appendChild(h);
+      g.list.forEach(t => {
+        const earned = g.value >= t.at;
+        const row = document.createElement('div');
+        row.className = 'tl-row' + (earned ? ' earned' : '');
+        const name = document.createElement('span');
+        name.className = 'tl-name';
+        name.textContent = t.name;
+        const cond = document.createElement('span');
+        cond.className = 'tl-cond';
+        cond.textContent = g.word + t.at + '日' + (t.span ? '(' + t.span + ')' : '');
+        const state = document.createElement('span');
+        state.className = 'tl-state';
+        state.textContent = earned ? '獲得済み' : '未獲得';
+        row.appendChild(name);
+        row.appendChild(cond);
+        row.appendChild(state);
+        body.appendChild(row);
+      });
+    });
+  }
+
+  function renderTitles() {
+    const s = computeStats();
+    document.getElementById('tsNow').textContent = s.current;
+    document.getElementById('tsBest').textContent = '最高 ' + s.best + '日';
+    document.getElementById('ttNow').textContent = s.total;
+    fillTitleCard('ts', STREAK_TITLES, s.best, s.current);
+    fillTitleCard('tt', TOTAL_TITLES, s.total, s.total);
+    const alive = aliveMessage(s);
+    const aliveEl = document.getElementById('tsAlive');
+    aliveEl.textContent = alive.text;
+    aliveEl.classList.toggle('urgent', alive.urgent);
+    renderTitleList(s);
+  }
+
+  // Notify when a record change pushes a title level up. Each title is announced
+  // once per page session, so unchecking and re-checking does not repeat the toast.
+  const announcedTitles = new Set();
+  let toastTimer = null;
+
+  function announceNewTitles(before, delayMs) {
+    const after = titleLevels();
+    const found = [];
+    for (let i = before.streak; i < after.streak; i++) found.push({ kind: '連続', t: STREAK_TITLES[i], key: 's' + i });
+    for (let i = before.total; i < after.total; i++) found.push({ kind: '累積', t: TOTAL_TITLES[i], key: 't' + i });
+    const fresh = found.filter(f => !announcedTitles.has(f.key));
+    fresh.forEach(f => announcedTitles.add(f.key));
+    if (fresh.length) showTitleToast(fresh, delayMs || 0);
+  }
+
+  function fanfare() {
+    beep(784, 110);
+    setTimeout(() => beep(988, 110), 130);
+    setTimeout(() => beep(1175, 110), 260);
+    setTimeout(() => beep(1568, 320), 390);
+  }
+
+  function showTitleToast(items, delayMs) {
+    setTimeout(() => {
+      const el = document.getElementById('toast');
+      el.innerHTML = '';
+      const head = document.createElement('div');
+      head.className = 'toast-head';
+      head.textContent = '称号を獲得しました';
+      el.appendChild(head);
+      items.forEach(f => {
+        const line = document.createElement('div');
+        line.className = 'toast-line';
+        line.textContent = '「' + f.t.name + '」(' + f.kind + f.t.at + '日)';
+        el.appendChild(line);
+      });
+      el.classList.add('show');
+      fanfare();
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('show'), 4800);
+    }, delayMs);
+  }
+
+  // ---------- Schedule editor ----------
+  function buildSchedulePills() {
+    const el = document.getElementById('schedulePills');
+    el.innerHTML = '';
+    DAY_KEYS.forEach((key, i) => {
+      const pill = document.createElement('div');
+      pill.className = 'schedule-pill ' + schedule[key];
+      pill.innerHTML = '<span class="d">' + DAYS[i] + '</span>' + labelFor(schedule[key]);
+      pill.addEventListener('click', async () => {
+        schedule[key] = nextType(schedule[key]);
+        await saveSchedule();
+        buildSchedulePills();
+        renderDayList();
+      });
+      el.appendChild(pill);
+    });
+  }
+  function nextType(t) { return t === 'rest' ? 'circuit' : (t === 'circuit' ? 'hiit' : 'rest'); }
+  function labelFor(t) { return t === 'circuit' ? 'サーキット' : (t === 'hiit' ? 'HIIT' : '休養'); }
+
+  document.getElementById('settingsBtn').addEventListener('click', () => {
+    const el = document.getElementById('scheduleEditor');
+    el.classList.toggle('open');
+    document.getElementById('settingsBtn').textContent = el.classList.contains('open') ? '曜日ごとのメニューを設定 ▴' : '曜日ごとのメニューを設定 ▾';
+  });
+
+  async function saveSchedule() {
+    store.schedule = schedule;
+    await persist();
+  }
+
+  // ---------- Day list ----------
+  function renderDayList() {
+    const listEl = document.getElementById('dayList');
+    listEl.innerHTML = '';
+    const today = new Date();
+    for (let i = 0; i < 7; i++) {
+      const d = addDays(currentMonday, i);
+      const key = DAY_KEYS[i];
+      const type = schedule[key];
+      const card = document.createElement('div');
+      card.className = 'daycard' + (type === 'rest' ? ' rest' : '') + (isSameDay(d, today) ? ' today' : '');
+
+      const idEl = document.createElement('div');
+      idEl.className = 'day-id';
+      idEl.innerHTML = '<span class="day-name">' + DAYS[i] + '</span><span class="day-date">' + fmtShort(d) + '</span>';
+      card.appendChild(idEl);
+
+      const badge = document.createElement('div');
+      badge.className = 'day-badge ' + type;
+      badge.textContent = type === 'rest' ? '休養日' : labelFor(type);
+      card.appendChild(badge);
+
+      const actions = document.createElement('div');
+      actions.className = 'day-actions';
+
+      if (type === 'rest') {
+        const restLabel = document.createElement('span');
+        restLabel.className = 'rest-label';
+        restLabel.textContent = 'ゆっくり休みましょう';
+        actions.appendChild(restLabel);
+      } else {
+        const done = !!currentData[type][i];
+        const toggle = document.createElement('button');
+        toggle.className = 'toggle ' + type + (done ? ' done' : '');
+        toggle.innerHTML = CHECK_SVG;
+        toggle.setAttribute('aria-label', '完了マーク');
+        toggle.addEventListener('click', () => toggleDay(type, i));
+        actions.appendChild(toggle);
+
+        const startBtn = document.createElement('button');
+        startBtn.className = 'start-btn ' + type;
+        startBtn.textContent = '▶ スタート';
+        startBtn.addEventListener('click', () => openTimer(type, i));
+        actions.appendChild(startBtn);
+      }
+
+      card.appendChild(actions);
+      listEl.appendChild(card);
+    }
+  }
+
+  function renderScore() {
+    const doneCircuit = currentData.circuit.filter(Boolean).length;
+    const doneHiit = currentData.hiit.filter(Boolean).length;
+    const total = doneCircuit + doneHiit;
+    document.getElementById('doneCount').textContent = total;
+    document.getElementById('targetCount').textContent = TARGET_TOTAL;
+    const monday = currentMonday, sunday = addDays(currentMonday, 6);
+    document.getElementById('weekRange').textContent = fmtShort(monday) + ' – ' + fmtShort(sunday);
+    document.getElementById('noteBox').value = currentData.note || '';
+  }
+
+  async function toggleDay(type, day) {
+    const before = titleLevels();
+    currentData[type][day] = !currentData[type][day];
+    renderDayList();
+    renderScore();
+    putCurrentWeek();
+    refreshStreakAndHistory();
+    announceNewTitles(before, 0);
+    await persist();
+  }
+
+  let noteSaveTimer = null;
+  document.getElementById('noteBox').addEventListener('input', (e) => {
+    currentData.note = e.target.value;
+    clearTimeout(noteSaveTimer);
+    noteSaveTimer = setTimeout(saveCurrentWeek, 500);
+  });
+
+  async function saveCurrentWeek() {
+    putCurrentWeek();
+    await persist();
+  }
+
+  function loadWeek(monday) {
+    currentData = getWeek(monday);
+    renderDayList();
+    renderScore();
+  }
+
+  let statusClearTimer = null;
+  function setStatus(text, autoClear) {
+    clearTimeout(statusClearTimer);
+    document.getElementById('statusLine').textContent = text;
+    if (autoClear) statusClearTimer = setTimeout(() => { document.getElementById('statusLine').textContent = ''; }, 2000);
+  }
+
+  document.getElementById('prevWeek').addEventListener('click', async () => {
+    currentMonday = addDays(currentMonday, -7);
+    loadWeek(currentMonday);
+    refreshStreakAndHistory();
+  });
+  document.getElementById('nextWeek').addEventListener('click', async () => {
+    currentMonday = addDays(currentMonday, 7);
+    loadWeek(currentMonday);
+    refreshStreakAndHistory();
+  });
+
+  function refreshStreakAndHistory() {
+    const weeks = [];
+    for (let i = 7; i >= 0; i--) weeks.push(addDays(currentMonday, -7 * i));
+    const results = [];
+    for (const monday of weeks) {
+      const data = getWeek(monday);
+      const c = data.circuit.filter(Boolean).length;
+      const h = data.hiit.filter(Boolean).length;
+      results.push({ monday, total: c + h, met: (c + h) >= TARGET_TOTAL });
+    }
+    const barsEl = document.getElementById('historyBars');
+    barsEl.innerHTML = '';
+    const maxVal = Math.max(TARGET_TOTAL, ...results.map(r => r.total), 1);
+    results.forEach(r => {
+      const wrap = document.createElement('div');
+      wrap.className = 'hbar-wrap';
+      const bar = document.createElement('div');
+      bar.className = 'hbar' + (r.met ? ' met' : '');
+      bar.style.height = Math.max(6, Math.round((r.total / maxVal) * 100)) + '%';
+      const label = document.createElement('div');
+      label.className = 'hbar-label';
+      label.textContent = fmtShort(r.monday);
+      wrap.appendChild(bar);
+      wrap.appendChild(label);
+      barsEl.appendChild(wrap);
+    });
+    // Only break the streak on a week that's actually finished and fell short.
+    // If we're looking at the real current week and it's still in progress
+    // (not yet met), skip it rather than treating it as a miss - otherwise
+    // being mid-way through week 2 always shows "継続 0 週" even with a
+    // completed week 1 behind it.
+    let streak = 0;
+    let idx = results.length - 1;
+    const viewingRealCurrentWeek = isSameDay(currentMonday, getMonday(new Date()));
+    if (viewingRealCurrentWeek && idx >= 0 && !results[idx].met) idx--;
+    for (; idx >= 0; idx--) { if (results[idx].met) streak++; else break; }
+    document.getElementById('streakPill').textContent = '継続 ' + streak + ' 週';
+    renderTitles();
+  }
+
+  // ---------- Timer overlay ----------
+  const overlay = document.getElementById('overlay');
+  const ovMenuName = document.getElementById('ovMenuName');
+  const ovSet = document.getElementById('ovSet');
+  const ovPhase = document.getElementById('ovPhase');
+  const ovTimer = document.getElementById('ovTimer');
+  const ovTarget = document.getElementById('ovTarget');
+  const ovStartBtn = document.getElementById('ovStartBtn');
+  const ovPauseBtn = document.getElementById('ovPauseBtn');
+  const ovSkipBtn = document.getElementById('ovSkipBtn');
+  const ovResetBtn = document.getElementById('ovResetBtn');
+  const ovClose = document.getElementById('ovClose');
+
+  let timerState = null; // { type, day, steps: [{label,target,seconds,phaseClass}], idx, remaining, running, intervalId }
+
+  // Single shared AudioContext, unlocked on the Start button's click (a genuine
+  // user gesture). Re-creating a new AudioContext every beep is wasteful and,
+  // more importantly, contexts created outside a user gesture stay 'suspended'
+  // under browser autoplay policies and produce no sound at all.
+  let audioCtx = null;
+  function ensureAudioCtx() {
+    if (!audioCtx) {
+      try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); }
+      catch (e) { return null; }
+    }
+    if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+    return audioCtx;
+  }
+
+  function beep(freq, durationMs) {
+    durationMs = durationMs || 120;
+    const ctx = ensureAudioCtx();
+    if (!ctx) return;
+    try {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.frequency.value = freq;
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      gain.gain.setValueAtTime(0.15, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + durationMs / 1000);
+      osc.start();
+      osc.stop(ctx.currentTime + durationMs / 1000 + 0.02);
+    } catch (e) { /* audio not available, ignore */ }
+  }
+  function countdownBeep() { beep(1000, 90); }
+  function chime() {
+    // "pi-pi-pi-poon" style transition chime: two quick high notes then a longer low one
+    beep(1300, 120);
+    setTimeout(() => beep(1300, 120), 150);
+    setTimeout(() => beep(820, 380), 320);
+  }
+
+  function buildCircuitSteps() {
+    const steps = [];
+    for (let s = 1; s <= CIRCUIT_SETS; s++) {
+      CIRCUIT_EXERCISES.forEach((ex, i) => {
+        steps.push({ set: s, label: ex.name, target: ex.target, seconds: ex.seconds, phase: 'work' });
+        const isLastInSet = i === CIRCUIT_EXERCISES.length - 1;
+        if (!isLastInSet) steps.push({ set: s, label: '小休憩', target: '', seconds: CIRCUIT_EX_REST, phase: 'rest' });
+      });
+      if (s < CIRCUIT_SETS) steps.push({ set: s, label: 'セット間 休憩', target: '', seconds: CIRCUIT_SET_REST, phase: 'rest' });
+    }
+    return steps;
+  }
+  function buildHiitSteps() {
+    const steps = [];
+    for (let s = 1; s <= HIIT_SETS; s++) {
+      steps.push({ set: s, label: '全力!', target: '', seconds: HIIT_WORK, phase: 'work' });
+      if (s < HIIT_SETS) steps.push({ set: s, label: '休憩', target: '', seconds: HIIT_REST, phase: 'rest' });
+    }
+    return steps;
+  }
+
+  function totalSets(type) { return type === 'circuit' ? CIRCUIT_SETS : HIIT_SETS; }
+
+  function openTimer(type, day) {
+    ensureAudioCtx(); // unlock audio here, while this is still a direct click handler
+    const steps = type === 'circuit' ? buildCircuitSteps() : buildHiitSteps();
+    timerState = { type, day, steps, idx: 0, remaining: steps[0].seconds, running: false, intervalId: null, finished: false };
+    ovMenuName.textContent = type === 'circuit' ? 'サーキット' : 'HIIT';
+    ovStartBtn.textContent = '開始';
+    ovStartBtn.style.display = '';
+    ovPauseBtn.textContent = '一時停止';
+    ovPauseBtn.style.display = '';
+    ovSkipBtn.style.display = '';
+    ovResetBtn.style.display = '';
+    renderTimerStep();
+    overlay.classList.add('open');
+  }
+
+  function renderTimerStep() {
+    const step = timerState.steps[timerState.idx];
+    ovSet.textContent = 'セット ' + step.set + '/' + totalSets(timerState.type);
+    ovPhase.textContent = step.label;
+    ovPhase.className = 'ov-phase ' + step.phase;
+    ovTarget.textContent = step.target;
+    ovTimer.textContent = timerState.remaining;
+  }
+
+  function tick() {
+    timerState.remaining -= 1;
+    if (timerState.remaining <= 0) {
+      const isLastStep = timerState.idx >= timerState.steps.length - 1;
+      chime();
+      if (isLastStep) {
+        finishTimer();
+        return;
+      }
+      timerState.idx += 1;
+      timerState.remaining = timerState.steps[timerState.idx].seconds;
+      renderTimerStep();
+    } else {
+      ovTimer.textContent = timerState.remaining;
+      if (timerState.remaining <= 3) countdownBeep();
+    }
+  }
+
+  function startTimerRun() {
+    if (timerState.running) return;
+    timerState.running = true;
+    ovStartBtn.style.display = 'none';
+    timerState.intervalId = setInterval(tick, 1000);
+  }
+  function pauseTimerRun() {
+    if (!timerState.running) return;
+    timerState.running = false;
+    clearInterval(timerState.intervalId);
+    ovStartBtn.style.display = '';
+    ovStartBtn.textContent = '再開';
+  }
+  function resetStep() {
+    if (!timerState) return;
+    pauseTimerRun();
+    timerState.remaining = timerState.steps[timerState.idx].seconds;
+    ovStartBtn.textContent = '開始';
+    ovStartBtn.style.display = '';
+    renderTimerStep();
+  }
+  function skipStep() {
+    if (!timerState) return;
+    const isLastStep = timerState.idx >= timerState.steps.length - 1;
+    if (isLastStep) { finishTimer(true); return; }
+    timerState.idx += 1;
+    timerState.remaining = timerState.steps[timerState.idx].seconds;
+    renderTimerStep();
+  }
+
+  async function finishTimer(skipTriggered) {
+    clearInterval(timerState.intervalId);
+    timerState.running = false;
+    ovPhase.textContent = '完了!';
+    ovPhase.className = 'ov-phase work';
+    ovTarget.textContent = '';
+    ovTimer.textContent = '✓';
+    ovStartBtn.style.display = 'none';
+    ovPauseBtn.style.display = 'none';
+    ovSkipBtn.style.display = 'none';
+    ovResetBtn.style.display = 'none';
+    if (skipTriggered) chime();
+    const { type, day } = timerState;
+    const before = titleLevels();
+    currentData[type][day] = true;
+    renderDayList();
+    renderScore();
+    putCurrentWeek();
+    refreshStreakAndHistory();
+    announceNewTitles(before, 900); // after the completion chime has finished
+    await persist();
+    setTimeout(() => { closeOverlay(); }, 1600);
+  }
+
+  function closeOverlay() {
+    if (timerState && timerState.intervalId) clearInterval(timerState.intervalId);
+    overlay.classList.remove('open');
+    ovPauseBtn.style.display = '';
+    ovSkipBtn.style.display = '';
+    ovResetBtn.style.display = '';
+    timerState = null;
+  }
+
+  ovStartBtn.addEventListener('click', startTimerRun);
+  ovPauseBtn.addEventListener('click', () => {
+    if (!timerState) return;
+    if (timerState.running) pauseTimerRun(); else startTimerRun();
+    ovPauseBtn.textContent = timerState.running ? '一時停止' : '再開';
+  });
+  ovSkipBtn.addEventListener('click', skipStep);
+  ovResetBtn.addEventListener('click', resetStep);
+  ovClose.addEventListener('click', closeOverlay);
+
+  // ---------- Init ----------
+  (async function init() {
+    setStatus('読み込み中…');
+    await detectStorage();
+    await loadStore();
+    buildSchedulePills();
+    loadWeek(currentMonday);
+    refreshStreakAndHistory();
+    if (recoveredFrom) {
+      await persist();
+      setStatus('保存されていた別コピーから記録を復元しました', true);
+    } else if (scheduleMigrated) {
+      await persist();
+      setStatus('曜日メニューを新しいペースに更新しました', true);
+    } else {
+      setStatus(storageMode === 'none' ? sessionOnlyMsg() : '');
+    }
+  })();
+
+  // ---------- Backup / restore ----------
+  async function applyImport(text) {
+    try {
+      const parsed = JSON.parse(text);
+      store = normalizeStore(parsed);
+      migrateSchedule(store);
+      schedule = store.schedule;
+      buildSchedulePills();
+      loadWeek(currentMonday);
+      refreshStreakAndHistory();
+      await persist();
+      setStatus('読み込みました', true);
+      return true;
+    } catch (err) {
+      setStatus('読み込みに失敗しました(JSONの形式を確認してください)');
+      return false;
+    }
+  }
+  const ioPanel = document.getElementById('ioPanel');
+  const ioText = document.getElementById('ioText');
+  document.getElementById('exportBtn').addEventListener('click', () => {
+    ioText.value = JSON.stringify(store, null, 2);
+    ioText.focus(); ioText.select();
+    try { if (navigator.clipboard) navigator.clipboard.writeText(ioText.value).then(() => setStatus('コピーしました', true), () => {}); } catch (e) {}
+  });
+  document.getElementById('ioCopy').addEventListener('click', async () => {
+    ioText.focus(); ioText.select();
+    try { await navigator.clipboard.writeText(ioText.value); setStatus('コピーしました', true); }
+    catch (e) { try { document.execCommand('copy'); setStatus('コピーしました', true); } catch (e2) { setStatus('Ctrl+Cでコピーしてください'); } }
+  });
+  document.getElementById('ioApply').addEventListener('click', async () => {
+    if (!ioText.value.trim()) return;
+    await applyImport(ioText.value);
+  });
+  document.getElementById('ioClose').addEventListener('click', () => { ioText.value = ''; });
+
+  document.getElementById('importInput').addEventListener('change', (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => applyImport(reader.result);
+    reader.readAsText(file);
+    e.target.value = '';
+  });
+})();
+</script>
+</body>
+</html>
